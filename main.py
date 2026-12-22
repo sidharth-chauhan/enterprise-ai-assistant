@@ -12,20 +12,38 @@ model = SentenceTransformer(
 
 
 # Company documents
-def load_documents(file_path):
-    file_path= Path(file_path)
+def load_documents(folder_path):
 
-    text= file_path.read_text(encoding='utf-8')
+    # file_path= Path(file_path)
+
+    folder= Path(folder_path)
+    files=folder.glob("*.txt")
+    documents=[]
 
     text_splitter= RecursiveCharacterTextSplitter(
         chunk_size=180,
         chunk_overlap=30,
         length_function=len
     )
+
+    for file in sorted(files):
+        text= file.read_text(encoding='utf-8')
+
+        chunks= text_splitter.split_text(text) # split_text returns a list
+
+        for index, chunk in enumerate(chunks):
+
+            document={
+                "text": chunk,
+                "source": file.name,
+                "chunk_id": index
+            }
+            
+            documents.append(document)  # Append only the text content
+
+
     
-    chunks= text_splitter.split_text(text) # split_text returns a list 
-    
-    return chunks
+    return documents
     
 
 
@@ -33,6 +51,7 @@ def load_documents(file_path):
 
 def retrieve_documents(query, k=3, threshold=0.30):
   query_embedding = model.encode(query)
+  
 
   # print(document_embeddings.shape)
   # print(query_embedding.shape)
@@ -44,6 +63,7 @@ def retrieve_documents(query, k=3, threshold=0.30):
 
   # print(similarity_scores)
   # print(similarity_scores.shape)
+  k = min(k, len(documents))
 
   top_scores, top_indices = similarity_scores.topk(k)
 
@@ -65,7 +85,12 @@ def generate_answer(query, retrieved_documents):
     if not retrieved_documents:
         return "No relevant information found."
 
-    context = "\n".join(retrieved_documents)
+    texts = []
+
+    for doc in retrieved_documents:
+        texts.append(doc["text"])
+
+    context = "\n".join(texts)
 
     response = chat(
         model="qwen2.5:1.5b",
@@ -96,18 +121,34 @@ say "I don't know".
 
 
 def rag(query):
+
     retrieved_documents = retrieve_documents(query)
+
     answer = generate_answer(query, retrieved_documents)
-    return answer
+
+    sources = []
+
+    for doc in retrieved_documents:
+        if doc["source"] not in sources:
+            sources.append(doc["source"])
+
+    return {
+        "answer": answer,
+        "sources": sources
+    }
+
+documents = load_documents("data") # list of dictionaries with text, source, and chunk_id
+
+text=[]
+for doc in documents:
+    text.append(doc["text"])
 
 
-documents = load_documents("data/company.txt")
-
-if not documents:
+if not text:
     raise ValueError("No documents found.")
 
 # Generate document embeddings once
-document_embeddings = model.encode(documents)
+document_embeddings = model.encode(text)
 
 while True:
     query = input("You: ").strip()

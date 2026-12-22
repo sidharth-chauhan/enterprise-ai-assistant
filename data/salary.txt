@@ -1,0 +1,4 @@
+Employees receive their salary on the last working day
+of every month.
+
+Performance bonuses are distributed in December.

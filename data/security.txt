@@ -1,0 +1,3 @@
+Employees must change their passwords every 90 days.
+
+Two-factor authentication is mandatory for all employees.
