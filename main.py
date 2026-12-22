@@ -31,9 +31,6 @@ def load_documents(file_path):
 
 
 
-
-
-
 def retrieve_documents(query, k=3, threshold=0.30):
   query_embedding = model.encode(query)
 
@@ -105,6 +102,9 @@ def rag(query):
 
 
 documents = load_documents("data/company.txt")
+
+if not documents:
+    raise ValueError("No documents found.")
 
 # Generate document embeddings once
 document_embeddings = model.encode(documents)
