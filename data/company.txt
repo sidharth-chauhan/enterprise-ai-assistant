@@ -1,0 +1,32 @@
+Company Overview
+TechNova Solutions is a software development company
+established in 2020. Its headquarters are in Bengaluru,
+India.
+
+Leave Policy
+Employees receive 24 paid leaves annually.
+Employees are also entitled to 10 sick leaves per year.
+Unused paid leaves can be carried forward up to 5 days.
+
+Remote Work Policy
+Employees can work remotely twice a week.
+Remote work requires approval from the reporting manager.
+
+Engineering Department
+Our backend is developed using Golang.
+PostgreSQL is our primary database.
+Docker is used for containerization.
+Kubernetes manages container orchestration.
+
+Working Hours
+Employees work from Monday to Friday.
+Office hours are 9 AM to 6 PM.
+Saturday and Sunday are holidays.
+
+Probation Policy
+New employees must complete a probation period of
+six months before becoming permanent employees.
+
+Learning Benefits
+Employees receive an annual learning allowance of
+15000 INR for technical courses and certifications.

@@ -2,23 +2,35 @@
 # Imports
 from sentence_transformers import SentenceTransformer
 from ollama import chat
+from pathlib import Path
+from langchain_text_splitters import RecursiveCharacterTextSplitter
 
 # Load embedding model
 model = SentenceTransformer(
     "sentence-transformers/all-MiniLM-L6-v2"
 )
 
-# Company documents
-documents = [
-    "Employees receive 24 paid leaves annually.",
-    "Our backend is developed using Golang.",
-    "Docker is used for containerization.",
-    "PostgreSQL is our primary database.",
-    "Employees can work remotely twice a week."
-]
 
-# Generate document embeddings once
-document_embeddings = model.encode(documents)
+# Company documents
+def load_documents(file_path):
+    file_path= Path(file_path)
+
+    text= file_path.read_text(encoding='utf-8')
+
+    text_splitter= RecursiveCharacterTextSplitter(
+        chunk_size=180,
+        chunk_overlap=30,
+        length_function=len
+    )
+    
+    chunks= text_splitter.split_text(text) # split_text returns a list 
+    
+    return chunks
+    
+
+
+
+
 
 
 
@@ -48,7 +60,7 @@ def retrieve_documents(query, k=3, threshold=0.30):
       if score.item() >= threshold:
           retrieved_documents.append(documents[index.item()])
 
-  print("retrieved_documents:",retrieved_documents)
+  # print("retrieved_documents:",retrieved_documents)
   return retrieved_documents
 
 def generate_answer(query, retrieved_documents):
@@ -83,45 +95,7 @@ say "I don't know".
     )
 
     return response.message.content
-# def generate_answer(query, retrieved_documents):
-#   if not retrieved_documents:
-#     return "No relevant information found."
 
-#   else:
-#       context = "\n".join(retrieved_documents)
-
-#       prompt = f"""
-#       Context:
-#       {context}
-
-#       Question:
-#       {query}
-#       """
-
-#       response = chat(
-#           model="qwen2.5:1.5b",
-#           messages=[
-#               {
-#                   "role": "system",
-#                   "content": (
-#                       "You are a company knowledge assistant. "
-#                       "Answer using only the provided context. "
-#                       "If the answer is unavailable, say you do not know."
-#                   )
-#               },
-#               {
-#                   "role": "user",
-#                   "content": prompt
-#               }
-#           ],
-#           options={
-#               "temperature": 0
-#           }
-#       )
-
-#       # print("AI Answer:")
-      
-#       return response.message.content
 
 
 def rag(query):
@@ -129,6 +103,11 @@ def rag(query):
     answer = generate_answer(query, retrieved_documents)
     return answer
 
+
+documents = load_documents("data/company.txt")
+
+# Generate document embeddings once
+document_embeddings = model.encode(documents)
 
 while True:
     query = input("You: ").strip()
