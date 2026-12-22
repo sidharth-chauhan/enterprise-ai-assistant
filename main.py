@@ -11,7 +11,7 @@ model = SentenceTransformer(
 )
 
 
-# Company documents
+#  Load all TXT files, split them into chunks and attach metadata.
 def load_documents(folder_path):
 
     # file_path= Path(file_path)
@@ -48,7 +48,7 @@ def load_documents(folder_path):
 
 
 
-
+# Convert the query into an embedding and retrieve relevant chunks using similarity, Top-K and threshold filtering.
 def retrieve_documents(query, k=3, threshold=0.30):
   query_embedding = model.encode(query)
   
@@ -80,6 +80,7 @@ def retrieve_documents(query, k=3, threshold=0.30):
   # print("retrieved_documents:",retrieved_documents)
   return retrieved_documents
 
+# Extract text from retrieved chunks and send it with the query to the LLM to generate an answer.
 def generate_answer(query, retrieved_documents):
 
     if not retrieved_documents:
@@ -119,7 +120,7 @@ say "I don't know".
     return response.message.content
 
 
-
+# Coordinate retrieval and generation, then return the answer with unique source filenames.
 def rag(query):
 
     retrieved_documents = retrieve_documents(query)
@@ -149,6 +150,7 @@ if not text:
 
 # Generate document embeddings once
 document_embeddings = model.encode(text)
+
 
 while True:
     query = input("You: ").strip()
