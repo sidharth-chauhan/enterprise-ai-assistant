@@ -1,3 +1,6 @@
 sentence-transformers
 ollama
 langchain-text-splitters
+psycopg[binary]
+pgvector
+python-dotenv

@@ -4,7 +4,17 @@ from sentence_transformers import SentenceTransformer
 from ollama import chat
 from pathlib import Path
 from langchain_text_splitters import RecursiveCharacterTextSplitter
+import os
+import psycopg
 
+from dotenv import load_dotenv
+from pgvector.psycopg import register_vector
+from pgvector import Vector
+
+from psycopg.rows import dict_row
+import sys
+
+load_dotenv()
 # Load embedding model
 model = SentenceTransformer(
     "sentence-transformers/all-MiniLM-L6-v2"
@@ -45,40 +55,53 @@ def load_documents(folder_path):
     
     return documents
     
+def get_connection():
 
+    conn = psycopg.connect(
+        host=os.getenv("POSTGRES_HOST"),
+        port=os.getenv("POSTGRES_PORT"),
+        dbname=os.getenv("POSTGRES_DB"),
+        user=os.getenv("POSTGRES_USER"),
+        password=os.getenv("POSTGRES_PASSWORD"),
+        row_factory=dict_row
+    )
 
+    register_vector(conn)
+
+    return conn
 
 # Convert the query into an embedding and retrieve relevant chunks using similarity, Top-K and threshold filtering.
 def retrieve_documents(query, k=3, threshold=0.30):
-  query_embedding = model.encode(query)
-  
 
-  # print(document_embeddings.shape)
-  # print(query_embedding.shape)
+    query_embedding = model.encode(query)
 
-  similarity_scores = model.similarity(
-      query_embedding,
-      document_embeddings
-  )
+    query_vector = Vector(query_embedding)
 
-  # print(similarity_scores)
-  # print(similarity_scores.shape)
-  k = min(k, len(documents))
+    with get_connection() as conn:
 
-  top_scores, top_indices = similarity_scores.topk(k)
+        results = conn.execute(
+            """
+            SELECT
+                content AS text,
+                source,
+                chunk_id,
+                1 - (embedding <=> %s) AS similarity
+            FROM documents
+            WHERE 1 - (embedding <=> %s) >= %s
+            ORDER BY embedding <=> %s
+            LIMIT %s
+            """,
+            (
+                query_vector,
+                query_vector,
+                threshold,
+                query_vector,
+                k
+            )
+        ).fetchall()
 
-  # print(top_scores)
-  # print(top_indices)
 
-
-  retrieved_documents = []
-
-  for score, index in zip(top_scores[0], top_indices[0]):
-      if score.item() >= threshold:
-          retrieved_documents.append(documents[index.item()])
-
-  # print("retrieved_documents:",retrieved_documents)
-  return retrieved_documents
+    return results
 
 # Extract text from retrieved chunks and send it with the query to the LLM to generate an answer.
 def generate_answer(query, retrieved_documents):
@@ -138,19 +161,44 @@ def rag(query):
         "sources": sources
     }
 
-documents = load_documents("data") # list of dictionaries with text, source, and chunk_id
+def ingest_documents():
 
-text=[]
-for doc in documents:
-    text.append(doc["text"])
+    documents = load_documents("data")
 
+    if not documents:
+        raise ValueError("No documents found.")
 
-if not text:
-    raise ValueError("No documents found.")
+    texts = [doc["text"] for doc in documents]
 
-# Generate document embeddings once
-document_embeddings = model.encode(text)
+    embeddings = model.encode(texts)
 
+    with get_connection() as conn:
+
+        for doc, embedding in zip(documents, embeddings):
+
+            conn.execute(
+                """
+                INSERT INTO documents
+                (content, source, chunk_id, embedding)
+                VALUES (%s, %s, %s, %s)
+                ON CONFLICT (source, chunk_id)
+                DO NOTHING
+                """,
+                (
+                    doc["text"],
+                    doc["source"],
+                    doc["chunk_id"],
+                    Vector(embedding)
+                )
+            )
+
+    print("Ingestion completed.")
+
+if len(sys.argv) > 1 and sys.argv[1] == "ingest":
+
+    ingest_documents()
+
+    sys.exit(0)
 
 while True:
     query = input("You: ").strip()
@@ -161,9 +209,12 @@ while True:
     if not query:
         continue
 
-    answer = rag(query)
+    result = rag(query)
 
-    print("Your final AI Answer is :", answer)
+    print("Answer:", result["answer"])
+    print("Sources:", result["sources"])
+
+    
 ##################################################
 
 
