@@ -4,3 +4,5 @@ langchain-text-splitters
 psycopg[binary]
 pgvector
 python-dotenv
+langchain
+langchain-ollama
